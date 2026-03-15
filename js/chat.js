@@ -110,17 +110,29 @@ const Chat = (() => {
     ],
     4: [
       {
-        triggers: ['help', 'stuck', 'hint', 'which nodes', 'what to select', 'dont know', "don't know"],
-        response: 'Look at the graph carefully: nodes 4, 5, and 6 form a tight <strong>triangle</strong> (all connected to each other). Nodes 7, 8, and 9 are connected in a <strong>star</strong> (7 connects to 8 and 9, but 8 and 9 don\'t connect to each other). The only link between these two groups is edge 6→7. Try selecting the star group: <strong>click on nodes 7, 8, and 9</strong>.'
+        triggers: ['why node 4', 'why 4 first', 'order', 'processing order'],
+        response: 'In the Leiden algorithm, nodes within a community are processed in a random order during refinement. We show them in numerical order for clarity, but in practice the order is randomized. The final result is the same because the probabilistic selection ensures well-connected sub-communities regardless of order.'
       },
       {
-        triggers: ['formula', 'criterion', 'compute', 'calculate'],
-        response: 'The refinement criterion for node v joining sub-community S is:<br><br>$$e_{v,S} - \\gamma \\cdot \\frac{k_v \\cdot K_S}{2m} > 0$$<br><br>For example, for node 8 with S = {7,9}:<br>• e<sub>8,{7,9}</sub> = 1 (edge to node 7)<br>• k₈ = 1, K<sub>{7,9}</sub> = 3+1 = 4<br>• Criterion: 1 - 1·(1·4)/26 = 0.846 > 0 ✓<br><br>Node 8 belongs with {7,9}!',
+        triggers: ['formula', 'criterion', 'compute', 'calculate', 'how decide'],
+        response: 'The refinement criterion for node v joining sub-community S is:<br><br>$$e_{v,S} - \\gamma \\cdot \\frac{k_v \\cdot K_S}{2m} > 0$$<br><br>The algorithm computes this for every neighboring sub-community. If multiple are positive, it picks one <strong>proportionally</strong> to the criterion value — higher values are more likely to be chosen. This is what makes the critical difference for node 7.',
         hasFormula: true
       },
       {
-        triggers: ['different node', 'what if', 'chose different', 'alternative', 'other split'],
-        response: 'What if you tried a different split? Let\'s check: if you put node 7 with {4,5,6}, then node 7\'s criterion would be: e<sub>7,{4,5,6}</sub> = 1 (only edge 6→7), K<sub>{4,5,6}</sub> = 8. Criterion: 1 - 3·8/26 = 1 - 0.923 = <strong>0.077</strong>. Barely positive! Meanwhile, nodes 8 and 9 would be stranded alone. The split at {7,8,9} vs {4,5,6} gives much stronger internal connectivity.'
+        triggers: ['different node', 'what if', 'chose different', 'alternative', 'node 7 join', 'what if 7'],
+        response: 'What if node 7 had joined {4,5,6} instead? Its criterion was only <strong>0.077</strong> (4.2% probability). If it did join, nodes 8 and 9 would have no positive criterion to join {4,5,6,7} — they\'d stay as singletons or form their own pair. Either way, the community would still be better than Louvain\'s result. But the probabilistic approach makes this unlikely: 95.8% of the time, node 7 joins {8} or {9} instead.'
+      },
+      {
+        triggers: ['probabilistic', 'random', 'probability', 'why random', 'why not greedy'],
+        response: 'The probabilistic selection is key to Leiden\'s quality guarantee. A greedy approach (always picking the highest criterion) could get trapped in local optima. By selecting proportionally, the algorithm explores different groupings. In our example, node 7\'s criterion for {4,5,6} is 0.077 vs 0.885 for {8} — that\'s a 4% vs 48% chance. The randomness strongly favors the better grouping while still allowing exploration.'
+      },
+      {
+        triggers: ['singleton', 'why start over', 'reset', 'why singletons'],
+        response: 'Starting from singletons is crucial. If refinement started from the local moving result, it could only <em>split</em> existing groups. By resetting to singletons and rebuilding, it can find completely new sub-community structures. This is what allows Leiden to discover that {4,5,6} and {7,8,9} are better as separate groups — something that would be hard to find by just splitting {4,5,6,7,8,9}.'
+      },
+      {
+        triggers: ['play', 'autoplay', 'controls', 'navigate'],
+        response: 'Use the controls below the graph to navigate through the refinement sub-steps. Click the <strong>Play</strong> button to auto-advance every 4 seconds, or use the arrow buttons to step through manually. Each sub-step shows one node being processed with the full formula computation.'
       },
     ],
     5: [

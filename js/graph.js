@@ -9,10 +9,7 @@ const GraphViz = (() => {
   let nodes = [];
   let links = [];
   let currentCommunities = {};
-  let selectedNodes = new Set();
-  let onSelectionChange = null;
-  let interactiveMode = false;
-  let interactiveTargetNodes = new Set([4, 5, 6, 7, 8, 9]);
+  let activeNodeId = null;
 
   const colorMap = {
     '0': '#666', '1': '#666', '2': '#666', '3': '#666', '4': '#666',
@@ -22,6 +19,9 @@ const GraphViz = (() => {
     'C': COMMUNITY_COLORS.C,
     'BC': COMMUNITY_COLORS.merged,
     'D': COMMUNITY_COLORS.D,
+    // Singleton sub-communities during refinement
+    's4': '#8a6dbf', 's5': '#8a6dbf', 's6': '#8a6dbf',
+    's7': '#8a6dbf', 's8': '#8a6dbf', 's9': '#8a6dbf',
   };
 
   function init() {
@@ -75,7 +75,6 @@ const GraphViz = (() => {
       .attr('fill', '#666')
       .on('mouseover', handleMouseOver)
       .on('mouseout', handleMouseOut)
-      .on('click', handleClick)
       .call(d3.drag()
         .on('start', dragStart)
         .on('drag', dragging)
@@ -112,11 +111,11 @@ const GraphViz = (() => {
   }
 
   function drawHulls() {
-    // Group nodes by community
+    // Group nodes by community (skip singletons)
     const groups = {};
     nodes.forEach(n => {
       const c = currentCommunities[n.id];
-      if (!c || c === String(n.id)) return; // skip singletons
+      if (!c || c === String(n.id) || c.startsWith('s')) return; // skip singletons
       if (!groups[c]) groups[c] = [];
       groups[c].push([n.x, n.y]);
     });
@@ -149,6 +148,7 @@ const GraphViz = (() => {
     return hull.map(([x, y]) => {
       const dx = x - cx, dy = y - cy;
       const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist === 0) return [x, y];
       return [x + (dx / dist) * pad, y + (dy / dist) * pad];
     });
   }
@@ -161,44 +161,38 @@ const GraphViz = (() => {
       .duration(animate ? 600 : 0)
       .attr('fill', d => colorMap[communities[d.id]] || '#666');
 
-    // Highlight internal edges
+    // Highlight internal edges within non-singleton communities
     linkGroup.selectAll('line')
       .attr('class', d => {
         const sc = communities[d.source.id];
         const tc = communities[d.target.id];
-        if (sc === tc && sc !== String(d.source.id)) return 'link internal';
+        if (sc === tc && sc !== String(d.source.id) && !sc.startsWith('s')) return 'link internal';
         return 'link';
       });
+
+    // Update active node visuals
+    updateActiveNodeVisuals();
 
     simulation.alpha(0.15).restart();
     setTimeout(() => simulation.alpha(0.01), 1500);
   }
 
-  function setInteractiveMode(enabled, callback) {
-    interactiveMode = enabled;
-    onSelectionChange = callback;
-    selectedNodes.clear();
-    updateSelectionVisuals();
+  function setActiveNode(nodeId) {
+    activeNodeId = nodeId;
+    updateActiveNodeVisuals();
   }
 
-  function handleClick(event, d) {
-    if (!interactiveMode) return;
-    if (!interactiveTargetNodes.has(d.id)) return; // can only select from the merged community
-
-    if (selectedNodes.has(d.id)) {
-      selectedNodes.delete(d.id);
-    } else {
-      selectedNodes.add(d.id);
-    }
-    updateSelectionVisuals();
-    if (onSelectionChange) onSelectionChange(new Set(selectedNodes));
+  function clearActiveNode() {
+    activeNodeId = null;
+    updateActiveNodeVisuals();
   }
 
-  function updateSelectionVisuals() {
+  function updateActiveNodeVisuals() {
     nodeGroup.selectAll('circle')
-      .classed('selected-node', d => selectedNodes.has(d.id))
-      .attr('stroke', d => selectedNodes.has(d.id) ? '#ff9800' : 'none')
-      .attr('stroke-width', d => selectedNodes.has(d.id) ? 3 : 0);
+      .classed('active-node', d => d.id === activeNodeId)
+      .attr('stroke', d => d.id === activeNodeId ? '#fff' : 'none')
+      .attr('stroke-width', d => d.id === activeNodeId ? 3 : 0)
+      .attr('r', d => d.id === activeNodeId ? 22 : 18);
   }
 
   function handleMouseOver(event, d) {
@@ -209,8 +203,13 @@ const GraphViz = (() => {
       .filter(l => l.source.id === d.id || l.target.id === d.id)
       .map(l => l.source.id === d.id ? l.target.id : l.source.id);
 
+    // Friendly community name
+    let commName = comm;
+    if (comm.startsWith('s')) commName = `singleton {${d.id}}`;
+    else if (comm === 'BC') commName = 'merged {4,5,6,7,8,9}';
+
     tip.innerHTML = `<strong>Node ${d.id}</strong><br>
-      Community: ${comm}<br>
+      Community: ${commName}<br>
       Degree: ${deg}<br>
       Neighbors: {${neighbors.join(', ')}}`;
     tip.style.left = (event.offsetX + 15) + 'px';
@@ -235,10 +234,6 @@ const GraphViz = (() => {
     linkGroup.selectAll('line').classed('highlighted', false);
   }
 
-  function getSelectedNodes() {
-    return new Set(selectedNodes);
-  }
-
   // Drag handlers
   function dragStart(event, d) {
     if (!event.active) simulation.alphaTarget(0.1).restart();
@@ -252,5 +247,5 @@ const GraphViz = (() => {
     d.fx = null; d.fy = null;
   }
 
-  return { init, updateCommunities, setInteractiveMode, getSelectedNodes, highlightEdges, clearHighlights };
+  return { init, updateCommunities, setActiveNode, clearActiveNode, highlightEdges, clearHighlights };
 })();

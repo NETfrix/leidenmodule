@@ -60,7 +60,7 @@ const STEP_COMMUNITIES = [
   { 0:'A', 1:'A', 2:'A', 3:'A', 4:'BC', 5:'BC', 6:'BC', 7:'BC', 8:'BC', 9:'BC' },
   // Step 3: same as step 2 (theory explanation)
   { 0:'A', 1:'A', 2:'A', 3:'A', 4:'BC', 5:'BC', 6:'BC', 7:'BC', 8:'BC', 9:'BC' },
-  // Step 4: interactive — user selects nodes to split from BC
+  // Step 4: refinement walkthrough — starts same, sub-steps change it
   { 0:'A', 1:'A', 2:'A', 3:'A', 4:'BC', 5:'BC', 6:'BC', 7:'BC', 8:'BC', 9:'BC' },
   // Step 5: after refinement — BC split into B and C
   { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'C', 8:'C', 9:'C' },
@@ -69,6 +69,228 @@ const STEP_COMMUNITIES = [
   // Step 7: final result
   { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'C', 8:'C', 9:'C' },
 ];
+
+// ============================================================
+// Refinement sub-steps (used by step 4)
+// ============================================================
+const REFINEMENT_SUBSTEPS = [
+  // Sub-step 0: Initialization
+  {
+    title: 'Initialization — All Singletons',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'s4', 5:'s5', 6:'s6', 7:'s7', 8:'s8', 9:'s9' },
+    activeNode: null,
+    content: `
+<h3>Refinement begins on community {4, 5, 6, 7, 8, 9}</h3>
+<p>The algorithm <strong>resets every node in this community to its own singleton sub-community</strong>. Community A = {0,1,2,3} is not affected — it passed the connectivity check.</p>
+
+<div class="highlight-box">
+  <strong>Current sub-communities:</strong><br>
+  {4}, {5}, {6}, {7}, {8}, {9} — each node alone
+</div>
+
+<p>Now the algorithm will visit each node and decide whether to merge it into a neighboring sub-community, using the refinement criterion:</p>
+
+<div class="formula-block" id="formula-refine-init"></div>
+<p class="formula-label">A node v merges into sub-community S only if this is positive (with &gamma; = 1)</p>
+
+<p>Nodes are processed one at a time. The algorithm picks the sub-community with the <strong>highest positive criterion value</strong> (probabilistically, weighted by the criterion).</p>
+    `,
+    formulas: [
+      { id: 'formula-refine-init', tex: 'e_{v,S} - \\gamma \\cdot \\frac{k_v \\cdot K_S}{2m} > 0' }
+    ]
+  },
+
+  // Sub-step 1: Process Node 4
+  {
+    title: 'Processing Node 4',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'s6', 7:'s7', 8:'s8', 9:'s9' },
+    activeNode: 4,
+    content: `
+<h3>Node 4 — checking neighbors</h3>
+<p>Node 4 is a singleton. Its neighbors <strong>within the community</strong> are nodes 5 and 6 (both singletons).</p>
+
+<p><strong>Try joining {5}:</strong></p>
+<div class="formula-block" id="formula-r-4-5"></div>
+<div class="number-values">
+  e<sub>4,{5}</sub> = <span class="val">1</span> (edge 4–5 exists)<br>
+  k₄ = <span class="val">3</span>, K<sub>{5}</sub> = <span class="val">2</span><br>
+  Criterion: 1 − 1 · (3 · 2) / 26 = 1 − 0.231 = <span class="val" style="color:#4caf50">0.769 &gt; 0 ✓</span>
+</div>
+
+<p><strong>Try joining {6}:</strong></p>
+<div class="formula-block" id="formula-r-4-6"></div>
+<div class="number-values">
+  e<sub>4,{6}</sub> = <span class="val">1</span> (edge 4–6 exists)<br>
+  k₄ = <span class="val">3</span>, K<sub>{6}</sub> = <span class="val">3</span><br>
+  Criterion: 1 − 1 · (3 · 3) / 26 = 1 − 0.346 = <span class="val" style="color:#4caf50">0.654 &gt; 0 ✓</span>
+</div>
+
+<div class="highlight-box">
+  Both are positive. The algorithm picks <strong>proportionally</strong> to the criterion values. Sub-community {5} has the higher weight (0.769 vs 0.654).<br><br>
+  <strong>Decision:</strong> Node 4 merges with node 5 → sub-community <span style="color:${COMMUNITY_COLORS.B}">{4, 5}</span>
+</div>
+    `,
+    formulas: [
+      { id: 'formula-r-4-5', tex: 'e_{4,\\{5\\}} - \\gamma \\cdot \\frac{k_4 \\cdot K_{\\{5\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 2}{26} = 0.769 > 0\\;\\checkmark' },
+      { id: 'formula-r-4-6', tex: 'e_{4,\\{6\\}} - \\gamma \\cdot \\frac{k_4 \\cdot K_{\\{6\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 3}{26} = 0.654 > 0\\;\\checkmark' }
+    ]
+  },
+
+  // Sub-step 2: Process Node 6
+  {
+    title: 'Processing Node 6',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'s7', 8:'s8', 9:'s9' },
+    activeNode: 6,
+    content: `
+<h3>Node 6 — checking neighbors</h3>
+<p>Node 6 is still a singleton. Its neighbors within the community: nodes 4 and 5 (in sub-community <span style="color:${COMMUNITY_COLORS.B}">{4,5}</span>) and node 7 (singleton).</p>
+
+<p><strong>Try joining {4, 5}:</strong></p>
+<div class="formula-block" id="formula-r-6-45"></div>
+<div class="number-values">
+  e<sub>6,{4,5}</sub> = <span class="val">2</span> (edges 6–4 and 6–5)<br>
+  k₆ = <span class="val">3</span>, K<sub>{4,5}</sub> = <span class="val">3 + 2 = 5</span><br>
+  Criterion: 2 − 1 · (3 · 5) / 26 = 2 − 0.577 = <span class="val" style="color:#4caf50">1.423 &gt; 0 ✓ Strong!</span>
+</div>
+
+<p><strong>Try joining {7}:</strong></p>
+<div class="formula-block" id="formula-r-6-7"></div>
+<div class="number-values">
+  e<sub>6,{7}</sub> = <span class="val">1</span> (edge 6–7)<br>
+  k₆ = <span class="val">3</span>, K<sub>{7}</sub> = <span class="val">3</span><br>
+  Criterion: 1 − 1 · (3 · 3) / 26 = 1 − 0.346 = <span class="val" style="color:#4caf50">0.654 &gt; 0 ✓</span>
+</div>
+
+<div class="highlight-box">
+  Both positive, but {4,5} has a <strong>much stronger</strong> criterion (1.423 vs 0.654). Node 6 has <em>two</em> edges into {4,5} but only <em>one</em> to {7}.<br><br>
+  <strong>Decision:</strong> Node 6 merges into <span style="color:${COMMUNITY_COLORS.B}">{4, 5}</span> → sub-community <span style="color:${COMMUNITY_COLORS.B}">{4, 5, 6}</span>
+</div>
+    `,
+    formulas: [
+      { id: 'formula-r-6-45', tex: 'e_{6,\\{4,5\\}} - \\gamma \\cdot \\frac{k_6 \\cdot K_{\\{4,5\\}}}{2m} = 2 - 1 \\cdot \\frac{3 \\cdot 5}{26} = 1.423 > 0\\;\\checkmark' },
+      { id: 'formula-r-6-7', tex: 'e_{6,\\{7\\}} - \\gamma \\cdot \\frac{k_6 \\cdot K_{\\{7\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 3}{26} = 0.654 > 0\\;\\checkmark' }
+    ]
+  },
+
+  // Sub-step 3: Process Node 7 — THE CRITICAL DECISION
+  {
+    title: 'Node 7 — The Critical Decision',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'s7', 8:'s8', 9:'s9' },
+    activeNode: 7,
+    content: `
+<h3>Node 7 — the bottleneck node</h3>
+<p>This is the <strong>key moment</strong> of the refinement. Node 7 connects to node 6 (in <span style="color:${COMMUNITY_COLORS.B}">{4,5,6}</span>) and to singletons 8 and 9.</p>
+
+<p><strong>Try joining {4, 5, 6}:</strong></p>
+<div class="formula-block" id="formula-r-7-456"></div>
+<div class="number-values">
+  e<sub>7,{4,5,6}</sub> = <span class="val">1</span> (only edge 7–6)<br>
+  k₇ = <span class="val">3</span>, K<sub>{4,5,6}</sub> = <span class="val">3 + 2 + 3 = 8</span><br>
+  Criterion: 1 − 1 · (3 · 8) / 26 = 1 − 0.923 = <span class="val" style="color:#ff9800">0.077 — barely positive!</span>
+</div>
+
+<div class="highlight-box warning">
+  <strong>Only 0.077!</strong> Node 7 has just <em>one</em> edge to all of {4,5,6}, but the expected number of edges in a random graph would be 0.923. The actual connection barely exceeds the expectation.
+</div>
+
+<p><strong>Try joining {8}:</strong></p>
+<div class="formula-block" id="formula-r-7-8"></div>
+<div class="number-values">
+  e<sub>7,{8}</sub> = <span class="val">1</span> (edge 7–8), k₇ = <span class="val">3</span>, K<sub>{8}</sub> = <span class="val">1</span><br>
+  Criterion: 1 − 1 · (3 · 1) / 26 = 1 − 0.115 = <span class="val" style="color:#4caf50">0.885 &gt; 0 ✓</span>
+</div>
+
+<p><strong>Try joining {9}:</strong></p>
+<div class="formula-block" id="formula-r-7-9"></div>
+<div class="number-values">
+  e<sub>7,{9}</sub> = <span class="val">1</span> (edge 7–9), k₇ = <span class="val">3</span>, K<sub>{9}</sub> = <span class="val">1</span><br>
+  Criterion: 1 − 1 · (3 · 1) / 26 = 1 − 0.115 = <span class="val" style="color:#4caf50">0.885 &gt; 0 ✓</span>
+</div>
+
+<h3>Probabilistic selection</h3>
+<div class="number-values">
+  Weights: {4,5,6} → <span class="val" style="color:#ff9800">0.077</span> (4.2%),
+  {8} → <span class="val" style="color:#4caf50">0.885</span> (47.9%),
+  {9} → <span class="val" style="color:#4caf50">0.885</span> (47.9%)
+</div>
+
+<div class="highlight-box">
+  Node 7 is <strong>~12× more likely</strong> to join {8} or {9} than {4,5,6}. The single bridge edge 6→7 is simply not strong enough.<br><br>
+  <strong>Decision:</strong> Node 7 merges with node 8 → sub-community <span style="color:${COMMUNITY_COLORS.C}">{7, 8}</span>
+</div>
+
+<p>This is the <strong>core insight</strong> of Leiden: the refinement criterion uses a probabilistic approach weighted by connection strength, naturally avoiding poorly-connected merges that Louvain would blindly accept.</p>
+    `,
+    formulas: [
+      { id: 'formula-r-7-456', tex: 'e_{7,\\{4,5,6\\}} - \\gamma \\cdot \\frac{k_7 \\cdot K_{\\{4,5,6\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 8}{26} = 0.077' },
+      { id: 'formula-r-7-8', tex: 'e_{7,\\{8\\}} - \\gamma \\cdot \\frac{k_7 \\cdot K_{\\{8\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 1}{26} = 0.885 > 0\\;\\checkmark' },
+      { id: 'formula-r-7-9', tex: 'e_{7,\\{9\\}} - \\gamma \\cdot \\frac{k_7 \\cdot K_{\\{9\\}}}{2m} = 1 - 1 \\cdot \\frac{3 \\cdot 1}{26} = 0.885 > 0\\;\\checkmark' }
+    ]
+  },
+
+  // Sub-step 4: Process Node 9
+  {
+    title: 'Processing Node 9',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'C', 8:'C', 9:'C' },
+    activeNode: 9,
+    content: `
+<h3>Node 9 — the last singleton</h3>
+<p>Node 9's only neighbor within the community is node 7, which is now in sub-community <span style="color:${COMMUNITY_COLORS.C}">{7, 8}</span>.</p>
+
+<p><strong>Try joining {7, 8}:</strong></p>
+<div class="formula-block" id="formula-r-9-78"></div>
+<div class="number-values">
+  e<sub>9,{7,8}</sub> = <span class="val">1</span> (edge 9–7)<br>
+  k₉ = <span class="val">1</span>, K<sub>{7,8}</sub> = <span class="val">3 + 1 = 4</span><br>
+  Criterion: 1 − 1 · (1 · 4) / 26 = 1 − 0.154 = <span class="val" style="color:#4caf50">0.846 &gt; 0 ✓</span>
+</div>
+
+<p><strong>Try joining {4, 5, 6}:</strong></p>
+<div class="formula-block" id="formula-r-9-456"></div>
+<div class="number-values">
+  e<sub>9,{4,5,6}</sub> = <span class="val">0</span> (no edges at all!)<br>
+  k₉ = <span class="val">1</span>, K<sub>{4,5,6}</sub> = <span class="val">8</span><br>
+  Criterion: 0 − 1 · (1 · 8) / 26 = <span class="val" style="color:#ef5350">−0.308 &lt; 0 ✗</span>
+</div>
+
+<div class="highlight-box">
+  Node 9 has <strong>zero edges</strong> to {4,5,6} — the criterion is <em>negative</em>, confirming it does not belong there.<br><br>
+  <strong>Decision:</strong> Node 9 merges into <span style="color:${COMMUNITY_COLORS.C}">{7, 8}</span> → sub-community <span style="color:${COMMUNITY_COLORS.C}">{7, 8, 9}</span>
+</div>
+    `,
+    formulas: [
+      { id: 'formula-r-9-78', tex: 'e_{9,\\{7,8\\}} - \\gamma \\cdot \\frac{k_9 \\cdot K_{\\{7,8\\}}}{2m} = 1 - 1 \\cdot \\frac{1 \\cdot 4}{26} = 0.846 > 0\\;\\checkmark' },
+      { id: 'formula-r-9-456', tex: 'e_{9,\\{4,5,6\\}} - \\gamma \\cdot \\frac{k_9 \\cdot K_{\\{4,5,6\\}}}{2m} = 0 - 1 \\cdot \\frac{1 \\cdot 8}{26} = -0.308 < 0\\;\\times' }
+    ]
+  },
+
+  // Sub-step 5: Refinement Complete
+  {
+    title: 'Refinement Complete',
+    communities: { 0:'A', 1:'A', 2:'A', 3:'A', 4:'B', 5:'B', 6:'B', 7:'C', 8:'C', 9:'C' },
+    activeNode: null,
+    content: `
+<h3>Refinement result</h3>
+<p>The poorly-connected community {4,5,6,7,8,9} has been correctly split into two well-connected sub-communities:</p>
+
+<div class="highlight-box success">
+  <span style="color:${COMMUNITY_COLORS.B}">&#9679;</span> <strong>Sub-community B = {4, 5, 6}</strong> — a dense triangle (every node connected to every other)<br>
+  <span style="color:${COMMUNITY_COLORS.C}">&#9679;</span> <strong>Sub-community C = {7, 8, 9}</strong> — a star centered on node 7
+</div>
+
+<h3>Why did the split happen?</h3>
+<p>The critical moment was <strong>node 7</strong>. Its criterion for joining {4,5,6} was only <span style="color:#ff9800">0.077</span> — just 1 edge where you'd expect 0.923. Meanwhile, its criteria for joining {8} or {9} were <span style="color:#4caf50">0.885</span> each — more than 10× stronger.</p>
+
+<p>The refinement didn't just find that the community <em>could</em> be split — it <strong>quantified exactly how weak</strong> the connection was, and probabilistically chose the better grouping.</p>
+
+<div class="highlight-box">
+  <strong>Key insight:</strong> Louvain's local moving accepted node 7 into {4,5,6} because ΔQ was positive (0.019). But the refinement criterion reveals this was a <em>marginal</em> merge — the connection was barely above random chance. Leiden's refinement catches these marginal merges and corrects them.
+</div>
+    `,
+    formulas: []
+  },
+];
+
 
 const STEPS = [
   // ===================== STEP 0 =====================
@@ -209,7 +431,7 @@ const STEPS = [
   <strong>Intuition:</strong> The term <em>e<sub>v,S</sub></em> is the <em>actual</em> connection strength. The term <em>&gamma; &middot; k<sub>v</sub> &middot; K<sub>S</sub> / 2m</em> is the <em>expected</em> connection under a random graph. A node only merges if its actual connections <strong>exceed</strong> what you'd expect by chance.
 </div>
 
-<p>Next, <strong>you</strong> will apply this formula to split the poorly-connected community.</p>
+<p>Next, we'll walk through the refinement algorithm <strong>step by step</strong>, watching it process each node and split the community.</p>
     `,
     formulas: [
       { id: 'formula-refine-criterion', tex: 'e_{v,S} - \\gamma \\cdot \\frac{k_v \\cdot K_S}{2m} > 0' }
@@ -218,37 +440,15 @@ const STEPS = [
 
   // ===================== STEP 4 =====================
   {
-    title: "Step 4: Refinement — Your Turn!",
-    tag: { text: "Interactive Challenge", cls: "interactive" },
-    content: `
-<p>The community <span style="color:${COMMUNITY_COLORS.merged}">{4, 5, 6, 7, 8, 9}</span> needs refinement. Your task: <strong>identify which nodes should be split off</strong> into a separate sub-community.</p>
-
-<h3>The refinement criterion</h3>
-<div class="formula-block" id="formula-refine-interactive"></div>
-
-<h3>Your task</h3>
-<div class="highlight-box warning">
-  <strong>Click on the nodes</strong> in the graph that should form their own separate sub-community. Think about which nodes are <strong>poorly connected</strong> to the rest of the group.
-</div>
-
-<p>Use the formula to check: for each node you select, does it connect more strongly to your selected group or to the remaining nodes?</p>
-
-<h3>Live computation</h3>
-<div id="live-computation" class="number-values">
-  Select nodes in the graph to see the refinement criterion computed in real time.
-</div>
-
-<p><em>Hint: Look for the bottleneck. Which nodes would become disconnected if a single node were removed?</em></p>
-    `,
-    formulas: [
-      { id: 'formula-refine-interactive', tex: 'e_{v,S} - \\gamma \\cdot \\frac{k_v \\cdot K_S}{2m} > 0 \\quad (\\gamma = 1,\\; 2m = 26)' }
-    ],
-    interactive: true
+    title: "Step 4: Refinement — Step by Step",
+    tag: { text: "Refinement Walkthrough", cls: "interactive" },
+    content: `<!-- Content replaced dynamically by Refinement module -->`,
+    hasRefinement: true,
   },
 
   // ===================== STEP 5 =====================
   {
-    title: "Step 5: Refinement Result",
+    title: "Step 5: Refinement Result — Verification",
     tag: { text: "Result", cls: "result" },
     content: `
 <p>After refinement, the poorly-connected community has been split:</p>
@@ -267,7 +467,7 @@ const STEPS = [
 <div class="number-values">
   e<sub>8,{7,9}</sub> = <span class="val">1</span> (edge 8→7)<br>
   k₈ = <span class="val">1</span>, K<sub>{7,9}</sub> = <span class="val">3 + 1 = 4</span><br>
-  Criterion: 1 - 1 &middot; (1 &middot; 4) / 26 = 1 - 0.154 = <span class="val">0.846 &gt; 0</span> ✓
+  Criterion: 1 - 1 · (1 · 4) / 26 = 1 - 0.154 = <span class="val">0.846 &gt; 0</span> ✓
 </div>
 
 <p>Now check node 8's connection to {4, 5, 6}:</p>
@@ -275,7 +475,7 @@ const STEPS = [
 
 <div class="number-values">
   e<sub>8,{4,5,6}</sub> = <span class="val">0</span> (no edges from 8 to any of 4,5,6)<br>
-  Criterion: 0 - 1 &middot; (1 &middot; 8) / 26 = <span class="val">-0.308 &lt; 0</span> ✗
+  Criterion: 0 - 1 · (1 · 8) / 26 = <span class="val">-0.308 &lt; 0</span> ✗
 </div>
 
 <p>Node 8 has <strong>zero</strong> connections to {4,5,6} — it clearly doesn't belong there. The refinement correctly separates the two groups.</p>
